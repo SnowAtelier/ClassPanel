@@ -451,9 +451,9 @@ Tauri 2 版本源码位于 [`client/windows/large-screen-tauri`](client/windows/
 
 安装包：
 
-[ClassNest-LargeScreen-Tauri-Setup-3.0.2.exe](client/windows/large-screen-tauri/dist/ClassNest-LargeScreen-Tauri-Setup-3.0.2.exe)
+[ClassNest-LargeScreen-Tauri-Setup-3.0.3.exe](client/windows/large-screen-tauri/dist/ClassNest-LargeScreen-Tauri-Setup-3.0.3.exe)
 
-Linux 安装包：[deb](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen_3.0.2_amd64.deb)、[rpm](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen-3.0.2-1.x86_64.rpm)、[pkg.tar.zst](client/windows/large-screen-tauri/dist/linux/class-nest-large-screen-bin-3.0.2-1-x86_64.pkg.tar.zst)
+Linux 安装包：[deb](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen_3.0.3_amd64.deb)、[rpm](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen-3.0.3-1.x86_64.rpm)、[pkg.tar.zst](client/windows/large-screen-tauri/dist/linux/class-nest-large-screen-bin-3.0.3-1-x86_64.pkg.tar.zst)
 
 开发运行：
 

@@ -1273,11 +1273,77 @@ function wbDrawVariableStroke(ctx, op) {
   ctx.fill();
 }
 
+/* 橡皮擦：纵向圆角长方形，宽:高 = 0.62 : 1 */
+const WB_ERASER_RATIO = 0.62;
+const WB_ERASER_RADIUS_RATIO = 0.22;
+
+function wbEraserRect(size) {
+  const h = Math.max(4, Number(size) || 40);
+  const w = Math.max(3, h * WB_ERASER_RATIO);
+  return { w, h, r: Math.min(w, h) * WB_ERASER_RADIUS_RATIO };
+}
+
+function wbRoundedRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function wbDrawEraserPath(ctx, op) {
+  if (!op || !op.points || !op.points.length) return;
+  const rect = wbEraserRect(op.width);
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = "rgba(0,0,0,1)";
+  const stamp = (x, y) => {
+    wbRoundedRectPath(ctx, x - rect.w / 2, y - rect.h / 2, rect.w, rect.h, rect.r);
+    ctx.fill();
+  };
+  const points = op.points;
+  stamp(points[0].x, points[0].y);
+  const spacing = Math.max(1, Math.min(rect.w, rect.h) * 0.42);
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(dist / spacing));
+    for (let s = 1; s <= steps; s += 1) {
+      const t = s / steps;
+      stamp(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    }
+  }
+  ctx.restore();
+}
+
+function wbDrawEraserCursor(ctx, point, width, lineWidth, dash) {
+  if (!point) return;
+  const rect = wbEraserRect(width);
+  ctx.save();
+  ctx.setLineDash(dash || [6, 5]);
+  ctx.strokeStyle = "rgba(20,20,20,.58)";
+  ctx.lineWidth = lineWidth || 1.5;
+  wbRoundedRectPath(ctx, point.x - rect.w / 2, point.y - rect.h / 2, rect.w, rect.h, rect.r);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function wbDrawStroke(ctx, op) {
   if (!op || !op.points || !op.points.length) return;
+  if (op.type === "eraser") {
+    wbDrawEraserPath(ctx, op);
+    return;
+  }
   ctx.save();
-  if (op.type === "eraser") ctx.globalCompositeOperation = "destination-out";
-  ctx.strokeStyle = op.type === "eraser" ? "rgba(0,0,0,1)" : op.color;
+  ctx.strokeStyle = op.color;
   ctx.fillStyle = op.color;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -1386,14 +1452,7 @@ function wbRender() {
     else if (whiteboard.drawing.type === "shape") wbDrawShape(ctx, whiteboard.drawing);
   }
   if (whiteboard.tool === "eraser" && whiteboard.eraserCursor) {
-    ctx.save();
-    ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = "rgba(20,20,20,.55)";
-    ctx.lineWidth = 1.5 / whiteboard.view.scale;
-    ctx.beginPath();
-    ctx.arc(whiteboard.eraserCursor.x, whiteboard.eraserCursor.y, whiteboard.eraserWidth / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    wbDrawEraserCursor(ctx, whiteboard.eraserCursor, whiteboard.eraserWidth, 1.5 / whiteboard.view.scale, [6, 5]);
   }
   if (window.ClassNestGraph) {
     window.ClassNestGraph.render(ctx, {
@@ -2569,14 +2628,7 @@ function redrawInkLayer(ink) {
   ctx.setTransform(ink.dpr, 0, 0, ink.dpr, 0, 0);
   ink.ops.forEach((op) => wbDrawStroke(ctx, op));
   if (whiteboard.tool === "eraser" && documentView.annotationMode && ink.eraserCursor) {
-    ctx.save();
-    ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = "rgba(20,20,20,.55)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(ink.eraserCursor.x, ink.eraserCursor.y, documentView.annotationEraserWidth / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    wbDrawEraserCursor(ctx, ink.eraserCursor, documentView.annotationEraserWidth, 1.5, [6, 5]);
   }
 }
 
@@ -3076,7 +3128,7 @@ function bindWbPanelActions(pop, anchor) {
     if (activeDocument()) documentView.annotationEraserWidth = Number(eraserRange.value);
     else whiteboard.eraserWidth = Number(eraserRange.value);
     const label = pop.querySelector('.wb-note');
-    if (label) label.textContent = "橡皮大小：" + eraserRange.value + " px";
+    if (label) label.textContent = "橡皮大小：" + eraserRange.value + " px（纵向圆角长方形）";
     refreshEraserCursor();
   });
   pop.querySelectorAll('[data-wb-shape]').forEach((button) => button.addEventListener('click', () => {
@@ -3731,7 +3783,7 @@ function openWbPanel(key, anchor) {
     wbSetTool('pen');
   } else if (key === "eraser") {
     const eraserWidth = activeDocument() ? documentView.annotationEraserWidth : whiteboard.eraserWidth;
-    html = '<h3>擦除</h3><input class="wb-slider" data-wb-eraser-range type="range" min="8" max="120" step="1" value="' + eraserWidth + '"><p class="wb-note">橡皮大小：' + eraserWidth + ' px</p>';
+    html = '<h3>擦除</h3><input class="wb-slider" data-wb-eraser-range type="range" min="8" max="120" step="1" value="' + eraserWidth + '"><p class="wb-note">橡皮大小：' + eraserWidth + ' px（纵向圆角长方形）</p>';
     wbSetTool('eraser');
   } else if (key === "shape") {
     html = '<h3>图形</h3><div class="wb-popover-row">' + WB_SHAPES.map(([id, label]) => '<button data-wb-shape="' + id + '" class="' + (whiteboard.shape === id ? 'on' : '') + '">' + label + '</button>').join('') + '</div>' + wbColorRow() + '<p class="wb-note">拖动绘制图形；颜色和粗细沿用当前画笔设置。</p>';
