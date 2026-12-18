@@ -169,7 +169,7 @@ button{cursor:pointer}
 .update-bar{position:fixed;left:50%;bottom:clamp(14px,1.2vw,30px);transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;max-width:90vw;padding:12px 18px;border-radius:14px;background:var(--wb-title);color:#fff;font-size:clamp(12px,.75vw,18px);font-weight:700;box-shadow:0 14px 40px rgba(0,0,0,.22)}
 .update-bar .primary.small{background:var(--wb-accent);box-shadow:none}
 
-@media (max-width: 1100px), (max-height: 680px){
+@media (max-width: 900px){
   .overview{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;overflow:auto}
   .side{grid-template-rows:auto auto;min-height:0}
   .display-header{flex-wrap:wrap}
@@ -342,7 +342,7 @@ body.wb-hide-usage .usage-note{display:none !important}
 .status-bar{padding-right:0;text-align:left}
 .notification-list{max-height:clamp(100px,16vh,300px)}
 .remind-panel{padding-bottom:clamp(8px,.6vw,14px)}
-@media(max-width:1100px){
+@media(max-width:900px){
  .wb-hint{display:none}
  .wb-bottom{justify-content:flex-start}
  .wb-zoom-slider{width:clamp(70px,16vw,140px)}
@@ -357,10 +357,10 @@ body.wb-hide-usage .usage-note{display:none !important}
 /* 左侧通知/人数：内容从上方排列，通知面板底部留出空间 */
 .side{grid-template-rows:auto auto;align-content:start}
 .remind-panel{max-height:clamp(320px,58vh,820px)}
-@media(max-width:1100px){.remind-panel{max-height:none}}
+@media(max-width:900px){.remind-panel{max-height:none}}
 /* 通知面板底部上收，但仍保留足够的通知/提醒空间 */
 .remind-panel{height:clamp(300px,50vh,760px);max-height:none}
-@media(max-width:1100px){.remind-panel{height:auto;max-height:520px}}
+@media(max-width:900px){.remind-panel{height:auto;max-height:520px}}
 
 /* ============ 文档阅读 ============ */
 .wb-doc-viewer{position:absolute;inset:0 0 var(--wb-bar-h);z-index:30;display:flex;flex-direction:column;background:#e7e3da}
@@ -398,7 +398,7 @@ body.wb-hide-usage .usage-note{display:none !important}
 .wb-zoom-line button{min-width:36px}
 .wb-zoom-value{min-width:58px;text-align:center;font-size:13px;font-weight:900;color:#4d3b33}
 .wb-pop-note{color:#9a8579;font-size:11px;line-height:1.6;font-weight:600;margin:8px 0 0}
-@media(max-width:1100px){
+@media(max-width:900px){
  .wb-doc-viewer{inset:0 0 170px}
  .wb-doc-title{max-width:40vw}
 }
@@ -462,7 +462,7 @@ body.wb-hide-usage .usage-note{display:none !important}
 /* ============ 1280x720 / 小高度屏幕适配 ============ */
 @media (max-width:1400px),(max-height:760px){
   :root{--wb-bar-h:104px}
-  .wb-bottom{flex-wrap:wrap;align-content:center;row-gap:1px;padding:4px 8px;overflow-x:hidden}
+  .wb-bottom{flex-wrap:wrap;align-content:center;justify-content:center;row-gap:1px;padding:4px 8px;overflow-x:hidden}
   .wb-group{gap:0}
   .wb-sep{display:none}
   .wb-btn{padding:3px 6px;gap:1px;font-size:10px;border-radius:8px}
@@ -479,7 +479,7 @@ body.wb-hide-usage .usage-note{display:none !important}
   .datetime span{font-size:11px}
   .datetime b{font-size:34px}
   .connection{font-size:10px}
-  .overview{gap:10px;grid-template-columns:clamp(250px,22vw,360px) minmax(0,1fr)}
+  .overview{gap:10px;grid-template-columns:clamp(250px,22vw,360px) minmax(0,1fr);overflow:auto}
   .panel-head{padding:9px 13px 7px}
   .panel-ico{width:30px;height:30px;font-size:16px}
   .panel h2{font-size:17px}
@@ -503,4 +503,28 @@ body.wb-hide-usage .usage-note{display:none !important}
   .wb-settings-head h2{font-size:17px}
   .wb-settings-body{grid-template-columns:120px minmax(0,1fr)}
   .wb-settings-content{padding:12px 15px 16px}
+}
+
+
+/* ============ 窄屏 / 4:3 / 高缩放比例：上下排列 ============ */
+@media (max-width:900px){
+  .display-header{flex-wrap:wrap}
+  .header-side{margin-left:0;width:100%;justify-content:space-between}
+  .brand h1{white-space:normal}
+  .overview{grid-template-columns:1fr;grid-template-rows:auto auto;overflow-y:auto;overflow-x:hidden}
+  .side{grid-column:1;grid-row:1;height:auto;display:flex;flex-direction:column;gap:10px;min-height:auto}
+  .side>.panel{flex:none;width:100%}
+  .homework-panel{grid-column:1;grid-row:2;min-height:340px}
+  .display-actions{margin-top:0}
+  .leave-panel,.remind-panel{max-height:none}
+  .remind-panel{height:auto;max-height:520px}
+  .status-bar{padding-right:0}
+}
+
+/* 极小屏幕下作业仍放不下时允许纵向滚动，而不是裁掉内容 */
+.homework-list[data-hw-overflow="true"]{overflow-y:auto;overscroll-behavior:contain}
+
+/* 低高度横屏：左侧信息区自身可滚动，避免通知/提醒被裁掉 */
+@media (min-width:901px) and (max-height:640px){
+  .side{overflow-y:auto;overscroll-behavior:contain}
 }

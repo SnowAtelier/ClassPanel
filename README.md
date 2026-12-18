@@ -443,7 +443,7 @@ Tauri 2 版本源码位于 [`client/windows/large-screen-tauri`](client/windows/
 - 雪屋主题、分类设置弹窗、悬浮球入口与透明书写
 - 函数绘图与手写公式识别（MyScript）
 - 笔迹支持防抖（默认开启）、压感和速度笔宽
-- 适配 1280×720 小屏布局
+- 适配 1024×768、1366×768、1280×720 以及 4:3/5:4/16:10/21:9 等非标准分辨率和 125%~150% 系统缩放
 - 管理员发送实时通知，大屏通过 WebSocket 接收
 - 上课时间和午休时间只在大屏通知栏显示，不弹 Windows 通知；下课后/午休结束后再补弹
 - 从登录服务器 `/client-updates/tauri-latest.json` 检查更新
@@ -451,9 +451,9 @@ Tauri 2 版本源码位于 [`client/windows/large-screen-tauri`](client/windows/
 
 安装包：
 
-[ClassNest-LargeScreen-Tauri-Setup-3.0.1.exe](client/windows/large-screen-tauri/dist/ClassNest-LargeScreen-Tauri-Setup-3.0.1.exe)
+[ClassNest-LargeScreen-Tauri-Setup-3.0.2.exe](client/windows/large-screen-tauri/dist/ClassNest-LargeScreen-Tauri-Setup-3.0.2.exe)
 
-Linux 安装包：[deb](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen_3.0.1_amd64.deb)、[rpm](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen-3.0.1-1.x86_64.rpm)、[pkg.tar.zst](client/windows/large-screen-tauri/dist/linux/class-nest-large-screen-bin-3.0.1-1-x86_64.pkg.tar.zst)
+Linux 安装包：[deb](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen_3.0.2_amd64.deb)、[rpm](client/windows/large-screen-tauri/dist/linux/ClassNest-LargeScreen-3.0.2-1.x86_64.rpm)、[pkg.tar.zst](client/windows/large-screen-tauri/dist/linux/class-nest-large-screen-bin-3.0.2-1-x86_64.pkg.tar.zst)
 
 开发运行：
 

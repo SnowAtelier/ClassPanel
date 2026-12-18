@@ -1,6 +1,6 @@
 {
-  "version": "3.0.1",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.1.exe",
-  "sha256": "a0a78227472e3a32ec158e1d4b584ae2aebb6647ef7e0ef97a67661cf79015ce",
-  "notes": "雪屋 3.0.1：笔迹防抖默认开启、流畅绘制与稳定笔宽、主工具栏文字、悬浮球与透明书写、分类设置弹窗、开始菜单快捷方式和 720p 布局修复。"
+  "version": "3.0.2",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.2.exe",
+  "sha256": "9682d6984cd34a957d6d68e83a5e5d1c93c2d796705350c649d86d2795ccfc7f",
+  "notes": "雪屋 3.0.2：支持 1366×768、1024×768、4:3/5:4/16:10/21:9 及 125%~150% 缩放屏幕的自适应布局，修复窄屏下每日作业被挤出视口的问题。"
 }
