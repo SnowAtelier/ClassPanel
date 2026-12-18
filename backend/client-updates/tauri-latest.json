@@ -1,6 +1,6 @@
 {
-  "version": "3.0.3",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.3.exe",
-  "sha256": "2cd0153c232b37b0651386eaf72e597f9889d466d4f8d48a17a59cacfce87f24",
-  "notes": "雪屋 3.0.3：橡皮擦改为纵向圆角长方形，光标和实际擦除区域保持一致；保留 3.0.2 的非标准分辨率自适应布局。"
+  "version": "3.0.4",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.4.exe",
+  "sha256": "29b5e27ad7275ffbde1392a0f679efa0900ff572e4560bad37987cb5010ec161",
+  "notes": "雪屋 3.0.4：Linux 主窗口最小尺寸从 1024×640 调低到 800×480；保留纵向圆角长方形橡皮擦和非标准分辨率自适应布局。"
 }

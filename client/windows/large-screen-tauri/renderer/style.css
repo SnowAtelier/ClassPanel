@@ -528,3 +528,9 @@ body.wb-hide-usage .usage-note{display:none !important}
 @media (min-width:901px) and (max-height:640px){
   .side{overflow-y:auto;overscroll-behavior:contain}
 }
+
+/* 主窗口最小高度 480px 时，保证白板登录浮层不被顶部裁切 */
+@media (max-height:600px){
+  .whiteboard-login{padding-bottom:calc(var(--wb-bar-h) + 8px)}
+  .whiteboard-login .login-card{max-height:calc(100vh - var(--wb-bar-h) - 16px)}
+}
