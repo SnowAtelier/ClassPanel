@@ -26,6 +26,19 @@
       </div>
     </div>
     <div id="wbPopover" class="wb-popover" hidden></div>
+    <div id="wbSettingsBackdrop" class="wb-settings-backdrop" hidden></div>
+    <div id="wbSettingsModal" class="wb-settings-modal" hidden>
+      <div class="wb-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="wbSettingsTitle">
+        <div class="wb-settings-head">
+          <h2 id="wbSettingsTitle">设置</h2>
+          <button id="wbSettingsClose" type="button" aria-label="关闭设置">×</button>
+        </div>
+        <div class="wb-settings-body">
+          <nav id="wbSettingsTabs" class="wb-settings-tabs" aria-label="设置分类"></nav>
+          <div id="wbSettingsContent" class="wb-settings-content"></div>
+        </div>
+      </div>
+    </div>
     <div id="graphModal" class="graph-modal" hidden>
       <div class="graph-dialog" role="dialog" aria-modal="true" aria-labelledby="graphModalTitle">
         <h2 id="graphModalTitle">添加函数</h2>

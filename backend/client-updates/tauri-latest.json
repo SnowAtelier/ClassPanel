@@ -1,6 +1,6 @@
 {
-  "version": "2.3.1",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-2.3.1.exe",
-  "sha256": "81d1645770c510b402e376137a27355d38b5c708544a7f5ea05ce95fb8957b7d",
-  "notes": "班级小窝大屏 Tauri 2.3.1：原生 PDF Ink 批注、多页 Word 批注锚点、白板 Ctrl 拖拽平移、Linux deb/rpm/pkg.tar.zst。"
+  "version": "3.0.1",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.1.exe",
+  "sha256": "a0a78227472e3a32ec158e1d4b584ae2aebb6647ef7e0ef97a67661cf79015ce",
+  "notes": "雪屋 3.0.1：笔迹防抖默认开启、流畅绘制与稳定笔宽、主工具栏文字、悬浮球与透明书写、分类设置弹窗、开始菜单快捷方式和 720p 布局修复。"
 }

@@ -141,10 +141,11 @@ fn show_floating_window(app: &AppHandle) {
     let scale = window.scale_factor().unwrap_or(1.0);
     let collapsed = (72.0 * scale).round() as u32;
     let _ = window.set_size(PhysicalSize::new(collapsed, collapsed));
-    let monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
+    // 优先使用主窗口所在显示器，避免多显示器时悬浮球被固定到主屏。
+    let monitor = app
+        .get_webview_window("main")
+        .and_then(|main| main.current_monitor().ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten())
         .or_else(|| window.primary_monitor().ok().flatten());
     if let Some(monitor) = monitor {
         let size = monitor.size();
@@ -153,8 +154,11 @@ fn show_floating_window(app: &AppHandle) {
         let height = (72.0 * scale).round() as i32;
         let side_margin = (24.0 * scale).round() as i32;
         let bottom_margin = (84.0 * scale).round() as i32;
-        let x = size.width as i32 - width - side_margin;
-        let y = size.height as i32 - height - bottom_margin;
+        // monitor.size() 是显示器尺寸，坐标需要加上该显示器在虚拟桌面中的起点，
+        // 否则多显示器时悬浮球会固定跑到主屏坐标附近。
+        let origin = monitor.position();
+        let x = origin.x + size.width as i32 - width - side_margin;
+        let y = origin.y + size.height as i32 - height - bottom_margin;
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
     let _ = window.set_always_on_top(true);

@@ -53,6 +53,9 @@ const whiteboard = {
   view: { x: 0, y: 0, scale: 1 },
   drawing: null,
   lastRaw: null,
+  lastSpeed: null,
+  renderFrame: null,
+  liveBase: null,
   panning: null,
   pointerId: null,
   pointers: new Map(),
@@ -117,7 +120,7 @@ let mathConfig = { appKey: "", hmacKey: "" };
 const CONFIG_STORAGE_KEY = "classnest_config";
 const OVERLAY_INK_KEY = "classnest_overlay_ink";
 // 默认配置版本：修改下方 DEFAULT_CONFIG 时同步 +1，首次启动/升级会按新默认重置一次
-const CONFIG_DEFAULTS_VERSION = "2";
+const CONFIG_DEFAULTS_VERSION = "3";
 const CONFIG_DEFAULTS_VERSION_KEY = "classnest_config_ver";
 // 尽早识别透明书写窗口，避免模块加载时把白板背景画成不透明
 let overlayMode = /[?&]overlay=1/.test(location.search);
@@ -134,12 +137,12 @@ const DEFAULT_CONFIG = {
     text: "#5a463a",
     iconInv: "#fffdf9",
     border: "#ecdfd2",
-    showLabels: false,
+    showLabels: true,
     showFeatureNotes: false,
     showUsageNotes: false,
     homeIconBg: "#dad3c6"
   },
-  brush: { color: "#585e71", width: 2, pressureEnabled: false, pressureCoeff: 1.05, speedEnabled: true, speedCoeff: 0.3, smoothing: 0.05 },
+  brush: { color: "#585e71", width: 2, pressureEnabled: false, pressureCoeff: 1.05, speedEnabled: false, speedCoeff: 0.3, smoothing: 0.3 },
   graph: { showDots: false, axisColor: "#585e71", axisWidth: 2, showGrid: false, showNumbers: false }
 };
 
@@ -148,24 +151,28 @@ let appConfig = loadConfig();
 function loadConfig() {
   try {
     const ver = localStorage.getItem(CONFIG_DEFAULTS_VERSION_KEY);
+    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+    let parsed = null;
+    if (raw) parsed = JSON.parse(raw);
+    const config = {
+      ui: Object.assign({}, DEFAULT_CONFIG.ui, (parsed && parsed.ui) || {}),
+      brush: Object.assign({}, DEFAULT_CONFIG.brush, (parsed && parsed.brush) || {}),
+      graph: Object.assign({}, DEFAULT_CONFIG.graph, (parsed && parsed.graph) || {})
+    };
     if (ver !== CONFIG_DEFAULTS_VERSION) {
-      // 默认配置变更后重置一次，之后用户的自定义仍然保留
-      const fresh = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+      // 3.0 迁移：工具栏默认显示文字，防抖默认打开，并关闭容易造成笔宽跳变的速度笔宽。
+      // 保留用户已有主题、颜色和其他自定义。
+      if (parsed) {
+        config.ui.showLabels = true;
+        config.brush.speedEnabled = false;
+        config.brush.smoothing = Math.max(0.3, Number(config.brush.smoothing) || 0);
+      }
       try {
-        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(fresh));
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
         localStorage.setItem(CONFIG_DEFAULTS_VERSION_KEY, CONFIG_DEFAULTS_VERSION);
       } catch (_) { /* ignore */ }
-      return fresh;
     }
-    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        ui: Object.assign({}, DEFAULT_CONFIG.ui, parsed.ui || {}),
-        brush: Object.assign({}, DEFAULT_CONFIG.brush, parsed.brush || {}),
-        graph: Object.assign({}, DEFAULT_CONFIG.graph, parsed.graph || {})
-      };
-    }
+    return config;
   } catch (_) { /* ignore */ }
   return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
 }
@@ -1204,10 +1211,11 @@ function strokeWidth(base, pressure, speed, opts) {
   let w = base;
   if (opts && opts.pressureEnabled) {
     const p = (typeof pressure === "number" && isFinite(pressure)) ? Math.min(1, Math.max(0, pressure)) : 0.5;
-    w *= 1 + opts.pressureCoeff * (1.3 * p - 0.65);
+    w *= Math.max(0.55, Math.min(1.5, 1 + opts.pressureCoeff * (1.3 * p - 0.65)));
   }
   if (opts && opts.speedEnabled && typeof speed === "number" && isFinite(speed) && speed > 0) {
-    w *= Math.max(0.15, 1 / (1 + opts.speedCoeff * speed));
+    // 限制速度笔宽的范围，避免快速移动时笔宽突然变细/变粗。
+    w *= Math.max(0.62, Math.min(1, 1 / (1 + opts.speedCoeff * speed)));
   }
   return Math.max(0.5, w);
 }
@@ -1219,10 +1227,50 @@ function smoothPenPoint(prev, raw, amount) {
   const point = {
     x: prev.x + (raw.x - prev.x) * k,
     y: prev.y + (raw.y - prev.y) * k,
-    w: raw.w,
+    w: typeof raw.w === "number" && typeof prev.w === "number" ? prev.w + (raw.w - prev.w) * 0.28 : raw.w,
     t: raw.t
   };
   return point;
+}
+
+function wbDrawVariableStroke(ctx, op) {
+  const points = op.points;
+  if (!points || !points.length) return;
+  if (points.length === 1) {
+    const w = points[0].w || op.width;
+    ctx.beginPath();
+    ctx.arc(points[0].x, points[0].y, w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const left = [];
+  const right = [];
+  for (let i = 0; i < points.length; i += 1) {
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(points.length - 1, i + 1)];
+    let dx = next.x - prev.x;
+    let dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.0001) { dx = 1; dy = 0; }
+    else { dx /= len; dy /= len; }
+    const half = Math.max(0.25, (points[i].w || op.width) / 2);
+    const nx = -dy * half;
+    const ny = dx * half;
+    left.push({ x: points[i].x + nx, y: points[i].y + ny });
+    right.push({ x: points[i].x - nx, y: points[i].y - ny });
+  }
+  ctx.beginPath();
+  ctx.moveTo(left[0].x, left[0].y);
+  for (let i = 1; i < left.length; i += 1) ctx.lineTo(left[i].x, left[i].y);
+  for (let i = right.length - 1; i >= 0; i -= 1) ctx.lineTo(right[i].x, right[i].y);
+  ctx.closePath();
+  ctx.fill();
+  const firstW = Math.max(0.5, points[0].w || op.width);
+  const lastW = Math.max(0.5, points[points.length - 1].w || op.width);
+  ctx.beginPath();
+  ctx.arc(points[0].x, points[0].y, firstW / 2, 0, Math.PI * 2);
+  ctx.arc(points[points.length - 1].x, points[points.length - 1].y, lastW / 2, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function wbDrawStroke(ctx, op) {
@@ -1248,25 +1296,7 @@ function wbDrawStroke(ctx, op) {
       ctx.stroke();
     }
   } else {
-    if (op.points.length === 1) {
-      const w = op.points[0].w || op.width;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.arc(op.points[0].x, op.points[0].y, w / 2, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      for (let i = 1; i < op.points.length; i += 1) {
-        const a = op.points[i - 1];
-        const b = op.points[i];
-        const wa = typeof a.w === "number" ? a.w : op.width;
-        const wb = typeof b.w === "number" ? b.w : op.width;
-        ctx.lineWidth = Math.max(0.5, (wa + wb) / 2);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-    }
+    wbDrawVariableStroke(ctx, op);
   }
   ctx.restore();
 }
@@ -1308,6 +1338,26 @@ function wbDrawShape(ctx, op) {
   ctx.restore();
 }
 
+function wbRequestRender() {
+  if (whiteboard.renderFrame) return;
+  whiteboard.renderFrame = requestAnimationFrame(() => {
+    whiteboard.renderFrame = null;
+    wbRender();
+  });
+}
+
+function captureWhiteboardBase() {
+  const source = whiteboard.canvas;
+  if (!source) return;
+  const buffer = document.createElement("canvas");
+  buffer.width = source.width;
+  buffer.height = source.height;
+  const bufferCtx = buffer.getContext("2d");
+  if (!bufferCtx) return;
+  bufferCtx.drawImage(source, 0, 0);
+  whiteboard.liveBase = buffer;
+}
+
 function wbRender() {
   const canvas = whiteboard.canvas;
   const ctx = whiteboard.ctx;
@@ -1315,6 +1365,17 @@ function wbRender() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(whiteboard.dpr * whiteboard.view.scale, 0, 0, whiteboard.dpr * whiteboard.view.scale, whiteboard.dpr * whiteboard.view.x, whiteboard.dpr * whiteboard.view.y);
+  const liveBase = whiteboard.drawing && whiteboard.liveBase;
+  if (liveBase && liveBase.width === canvas.width && liveBase.height === canvas.height) {
+    // 绘制中只重绘当前笔迹，底图直接复用，避免每一帧重画全部历史笔迹。
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(liveBase, 0, 0);
+    ctx.setTransform(whiteboard.dpr * whiteboard.view.scale, 0, 0, whiteboard.dpr * whiteboard.view.scale, whiteboard.dpr * whiteboard.view.x, whiteboard.dpr * whiteboard.view.y);
+    if (whiteboard.drawing.type === "pen" || whiteboard.drawing.type === "eraser") wbDrawStroke(ctx, whiteboard.drawing);
+    else if (whiteboard.drawing.type === "shape") wbDrawShape(ctx, whiteboard.drawing);
+    return;
+  }
   whiteboard.ops.forEach((op) => {
     if (op.type === "pen" || op.type === "eraser") wbDrawStroke(ctx, op);
     else if (op.type === "shape") wbDrawShape(ctx, op);
@@ -1440,6 +1501,7 @@ function wbClear() {
 
 function wbClearNow() {
   whiteboard.ops = [];
+  whiteboard.liveBase = null;
   whiteboard.redo = [];
   whiteboard.graphMode = null;
   whiteboard.frameStart = null;
@@ -2490,6 +2552,15 @@ async function docxToPdf(buffer) {
   }
 }
 
+function requestInkRender(ink) {
+  if (!ink) return;
+  if (ink.renderFrame) return;
+  ink.renderFrame = requestAnimationFrame(() => {
+    ink.renderFrame = null;
+    redrawInkLayer(ink);
+  });
+}
+
 function redrawInkLayer(ink) {
   if (!ink || !ink.canvas) return;
   const ctx = ink.ctx;
@@ -2867,6 +2938,7 @@ function wbPanelPosition(anchor) {
 function closeWbPanel() {
   const pop = $("wbPopover");
   if (pop) pop.hidden = true;
+  closeSettingsModal();
 }
 
 function openWbPanelMessage(title, message) {
@@ -3530,36 +3602,93 @@ async function saveMathKeys(pop, anchor) {
   openWbPanel('settings', anchor);
 }
 
-function settingsPanelHtml() {
+const SETTINGS_TABS = [
+  ["appearance", "外观"],
+  ["brush", "笔刷"],
+  ["graph", "函数"],
+  ["recognition", "手写识别"],
+  ["config", "配置"]
+];
+let settingsCategory = "appearance";
+
+function settingsColorRowsHtml() {
   const c = appConfig;
-  let html = '<h3>设置</h3>';
-  html += '<button class="wb-pop-main" data-wb-color-menu>调色</button>';
-  html += '<p class="wb-note">笔刷</p>';
-  html += '<div class="wb-graph-params">' +
-    '<label class="wb-config-row"><span>粗细 <b data-wb-val="brush:width">' + c.brush.width + 'px</b></span><input class="wb-slider" type="range" min="0.5" max="30" step="0.25" value="' + c.brush.width + '" data-wb-config-brush="width"></label>' +
-    '<label class="wb-check"><input type="checkbox" data-wb-config-brush="pressureEnabled"' + (c.brush.pressureEnabled ? ' checked' : '') + '> 压感</label>' +
-    '<label class="wb-config-row"><span>压感系数 <b data-wb-val="brush:pressureCoeff">' + Number(c.brush.pressureCoeff).toFixed(2) + '</b></span><input class="wb-slider" type="range" min="0" max="2" step="0.01" value="' + c.brush.pressureCoeff + '" data-wb-config-brush="pressureCoeff"></label>' +
-    '<label class="wb-check"><input type="checkbox" data-wb-config-brush="speedEnabled"' + (c.brush.speedEnabled ? ' checked' : '') + '> 速度（快则细）</label>' +
-    '<label class="wb-config-row"><span>速度系数 <b data-wb-val="brush:speedCoeff">' + Number(c.brush.speedCoeff).toFixed(2) + '</b></span><input class="wb-slider" type="range" min="0" max="5" step="0.02" value="' + c.brush.speedCoeff + '" data-wb-config-brush="speedCoeff"></label>' +
-    '<label class="wb-config-row"><span>防抖（平滑） <b data-wb-val="brush:smoothing">' + Math.round(c.brush.smoothing * 100) + '%</b></span><input class="wb-slider" type="range" min="0" max="0.9" step="0.02" value="' + c.brush.smoothing + '" data-wb-config-brush="smoothing"></label>' +
-    '</div>';
-  html += '<p class="wb-note">函数</p>';
-  html += '<div class="wb-graph-params">' +
-    '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showDots"' + (c.graph.showDots ? ' checked' : '') + '> 单位打点</label>' +
-    '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showGrid"' + (c.graph.showGrid ? ' checked' : '') + '> 方格</label>' +
-    '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showNumbers"' + (c.graph.showNumbers ? ' checked' : '') + '> 数字</label>' +
-    '<label class="wb-config-row"><span>轴粗细 <b data-wb-val="graph:axisWidth">' + c.graph.axisWidth + 'px</b></span><input class="wb-slider" type="range" min="1" max="8" step="0.5" value="' + c.graph.axisWidth + '" data-wb-config-graph="axisWidth"></label>' +
-    '</div>';
-  html += '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showLabels"' + (c.ui.showLabels ? ' checked' : '') + '> 工具栏显示文字</label>';
-  html += '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showFeatureNotes"' + (c.ui.showFeatureNotes ? ' checked' : '') + '> 显示功能说明</label>';
-  html += '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showUsageNotes"' + (c.ui.showUsageNotes ? ' checked' : '') + '> 显示用法说明</label>';
-  html += '<p class="wb-note">手写识别（MyScript）</p>';
-  html += '<input class="wb-text-input" id="myscriptAppKey" type="password" placeholder="applicationKey" autocomplete="off" value="' + escapeDocHtml(mathConfig.appKey) + '">';
-  html += '<input class="wb-text-input" id="myscriptHmacKey" type="password" placeholder="hmacKey" autocomplete="off" value="' + escapeDocHtml(mathConfig.hmacKey) + '">';
-  html += '<button class="wb-pop-main" data-wb-action="save-math-keys">保存识别密钥</button>';
-  html += '<p class="wb-note">配置</p>';
-  html += '<div class="wb-popover-row"><button data-wb-config-save>保存</button><button data-wb-config-import>打开配置</button></div>';
-  return html;
+  const uiColors = [["canvasBg", "白板背景"], ["homeBg", "小窝背景"], ["homeIconBg", "小窝图标"], ["toolbarBg", "工具栏背景"], ["accent", "强调色"], ["icon", "正图标"], ["iconInv", "反图标"], ["title", "标题"], ["text", "文字"], ["border", "边框"]];
+  let rows = uiColors.map(([key, label]) =>
+    '<label class="wb-config-row"><span>' + label + '</span><input type="color" value="' + c.ui[key] + '" data-wb-color-ui="' + key + '"></label>'
+  ).join("");
+  rows += '<label class="wb-config-row"><span>画笔颜色</span><input type="color" value="' + c.brush.color + '" data-wb-color-brush="color"></label>';
+  rows += '<label class="wb-config-row"><span>坐标轴颜色</span><input type="color" value="' + c.graph.axisColor + '" data-wb-color-graph="axisColor"></label>';
+  return rows;
+}
+
+function settingsContentHtml(category) {
+  const c = appConfig;
+  if (category === "brush") {
+    return '<h3>笔刷</h3><div class="wb-graph-params">' +
+      '<label class="wb-config-row"><span>粗细 <b data-wb-val="brush:width">' + c.brush.width + 'px</b></span><input class="wb-slider" type="range" min="0.5" max="30" step="0.25" value="' + c.brush.width + '" data-wb-config-brush="width"></label>' +
+      '<label class="wb-check"><input type="checkbox" data-wb-config-brush="pressureEnabled"' + (c.brush.pressureEnabled ? ' checked' : '') + '> 压感</label>' +
+      '<label class="wb-config-row"><span>压感系数 <b data-wb-val="brush:pressureCoeff">' + Number(c.brush.pressureCoeff).toFixed(2) + '</b></span><input class="wb-slider" type="range" min="0" max="2" step="0.01" value="' + c.brush.pressureCoeff + '" data-wb-config-brush="pressureCoeff"></label>' +
+      '<label class="wb-check"><input type="checkbox" data-wb-config-brush="speedEnabled"' + (c.brush.speedEnabled ? ' checked' : '') + '> 速度（快则细）</label>' +
+      '<label class="wb-config-row"><span>速度系数 <b data-wb-val="brush:speedCoeff">' + Number(c.brush.speedCoeff).toFixed(2) + '</b></span><input class="wb-slider" type="range" min="0" max="5" step="0.02" value="' + c.brush.speedCoeff + '" data-wb-config-brush="speedCoeff"></label>' +
+      '<label class="wb-config-row"><span>防抖（平滑） <b data-wb-val="brush:smoothing">' + Math.round(c.brush.smoothing * 100) + '%</b></span><input class="wb-slider" type="range" min="0" max="0.9" step="0.02" value="' + c.brush.smoothing + '" data-wb-config-brush="smoothing"></label>' +
+      '</div><p class="wb-note">防抖默认开启，默认 30%。防抖只在落笔时平滑笔迹，不会改变历史内容。</p>';
+  }
+  if (category === "graph") {
+    return '<h3>函数坐标系</h3><div class="wb-graph-params">' +
+      '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showDots"' + (c.graph.showDots ? ' checked' : '') + '> 单位打点</label>' +
+      '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showGrid"' + (c.graph.showGrid ? ' checked' : '') + '> 方格</label>' +
+      '<label class="wb-check"><input type="checkbox" data-wb-config-graph="showNumbers"' + (c.graph.showNumbers ? ' checked' : '') + '> 数字</label>' +
+      '<label class="wb-config-row"><span>轴粗细 <b data-wb-val="graph:axisWidth">' + c.graph.axisWidth + 'px</b></span><input class="wb-slider" type="range" min="1" max="8" step="0.5" value="' + c.graph.axisWidth + '" data-wb-config-graph="axisWidth"></label>' +
+      '</div>';
+  }
+  if (category === "recognition") {
+    return '<h3>手写识别（MyScript）</h3><p class="wb-note">填写 MyScript applicationKey 和 hmacKey 后，可在函数绘图里手写公式。</p>' +
+      '<input class="wb-text-input" id="myscriptAppKey" type="password" placeholder="applicationKey" autocomplete="off" value="' + escapeDocHtml(mathConfig.appKey) + '">' +
+      '<input class="wb-text-input" id="myscriptHmacKey" type="password" placeholder="hmacKey" autocomplete="off" value="' + escapeDocHtml(mathConfig.hmacKey) + '">' +
+      '<button class="wb-pop-main" data-wb-action="save-math-keys">保存识别密钥</button>';
+  }
+  if (category === "config") {
+    return '<h3>配置文件</h3><p class="wb-note">保存当前主题、笔刷、函数坐标和识别设置，或从 config.ini 导入。</p>' +
+      '<div class="wb-popover-row"><button data-wb-config-save>保存并导出</button><button data-wb-config-import>打开配置文件</button></div>';
+  }
+  return '<h3>外观</h3><p class="wb-note">颜色与工具栏显示</p>' +
+    '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showLabels"' + (c.ui.showLabels ? ' checked' : '') + '> 工具栏显示文字</label>' +
+    '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showFeatureNotes"' + (c.ui.showFeatureNotes ? ' checked' : '') + '> 显示功能说明</label>' +
+    '<label class="wb-check"><input type="checkbox" data-wb-config-ui="showUsageNotes"' + (c.ui.showUsageNotes ? ' checked' : '') + '> 显示用法说明</label>' +
+    '<div class="wb-graph-params" style="margin-top:14px">' + settingsColorRowsHtml() + '</div>';
+}
+
+function openSettingsModal(category) {
+  if (category) settingsCategory = category;
+  const modal = $("wbSettingsModal");
+  const backdrop = $("wbSettingsBackdrop");
+  if (!modal || !backdrop) return;
+  const pop = $("wbPopover");
+  if (pop) pop.hidden = true;
+  backdrop.hidden = false;
+  modal.hidden = false;
+  const tabs = $("wbSettingsTabs");
+  tabs.innerHTML = SETTINGS_TABS.map(([key, label]) =>
+    '<button type="button" data-settings-tab="' + key + '" class="' + (settingsCategory === key ? 'on' : '') + '">' + label + '</button>'
+  ).join("");
+  tabs.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
+    openSettingsModal(button.dataset.settingsTab);
+  }));
+  const content = $("wbSettingsContent");
+  content.innerHTML = settingsContentHtml(settingsCategory);
+  bindWbPanelActions(content, $("wbSettings") || document.body);
+}
+
+function closeSettingsModal() {
+  const modal = $("wbSettingsModal");
+  const backdrop = $("wbSettingsBackdrop");
+  if (modal) modal.hidden = true;
+  if (backdrop) backdrop.hidden = true;
+}
+
+function settingsPanelHtml() {
+  return settingsContentHtml(settingsCategory);
 }
 
 function colorPanelHtml() {
@@ -3574,12 +3703,14 @@ function colorPanelHtml() {
 }
 
 function openWbPanel(key, anchor) {
+  if (key === "settings") {
+    openSettingsModal();
+    return;
+  }
   const pop = $("wbPopover");
   if (!pop || !anchor) return;
   let html = "";
-  if (key === "settings") {
-    html = settingsPanelHtml();
-  } else if (key === "color") {
+  if (key === "color") {
     html = colorPanelHtml();
   } else if (key === "arrow") {
     wbSetTool('arrow');
@@ -3587,13 +3718,10 @@ function openWbPanel(key, anchor) {
     return;
   } else if (key === "pen") {
     const penWidth = activeDocument() ? documentView.annotationWidth : whiteboard.width;
-    const smoothing = activeDocument() ? documentView.annotationSmoothing : whiteboard.smoothing;
     const opt = strokeWidthOptions();
     html = '<h3>画笔</h3>' + wbColorRow() +
       '<input class="wb-slider" data-wb-width-range type="range" min="0.5" max="30" step="0.25" value="' + penWidth + '">' +
       '<p class="wb-note">当前粗细：' + penWidth + ' px</p>' +
-      '<input class="wb-slider" data-wb-smoothing-range type="range" min="0" max="0.9" step="0.02" value="' + smoothing + '">' +
-      '<p class="wb-note" data-wb-smoothing-note>防抖（平滑）：' + Math.round(smoothing * 100) + '%</p>' +
       '<label class="wb-check"><input type="checkbox" data-wb-pressure-toggle' + (opt.pressureEnabled ? ' checked' : '') + '> 压感</label>' +
       '<input class="wb-slider" data-wb-pressure-coeff type="range" min="0" max="2" step="0.01" value="' + opt.pressureCoeff + '"' + (opt.pressureEnabled ? '' : ' disabled') + '>' +
       '<p class="wb-note" data-wb-pressure-note>压感系数：' + opt.pressureCoeff.toFixed(2) + '</p>' +
@@ -3711,6 +3839,7 @@ function wbPointerDown(event) {
     whiteboard.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (whiteboard.pointers.size >= 2) {
       if (whiteboard.drawing) whiteboard.drawing = null;
+      whiteboard.liveBase = null;
       const values = [...whiteboard.pointers.values()];
       whiteboard.gesture = {
         startX: (values[0].x + values[1].x) / 2,
@@ -3744,13 +3873,14 @@ function wbPointerDown(event) {
   }
   whiteboard.redo = [];
   canvas.setPointerCapture(event.pointerId);
+  captureWhiteboardBase();
   wbRender();
 }
 
 function wbPointerMove(event) {
   if (whiteboard.graphMode === "framing") {
     whiteboard.frameCurrent = wbPoint(event);
-    wbRender();
+    wbRequestRender();
     return;
   }
   if (whiteboard.graphMode === "bounds") {
@@ -3759,7 +3889,7 @@ function wbPointerMove(event) {
       const edit = whiteboard.boundsEdit;
       const g = window.ClassNestGraph;
       const graphObj = g && g.getGraph(edit.graphId);
-      if (!graphObj) { wbRender(); return; }
+      if (!graphObj) { wbRequestRender(); return; }
       const dx = point.x - edit.startX;
       const dy = point.y - edit.startY;
       const r0 = edit.range0;
@@ -3774,13 +3904,13 @@ function wbPointerMove(event) {
         if (dir.maxY) range.maxY = r0.maxY + dy;
         g.setRange(edit.graphId, range);
       }
-      wbRender();
+      wbRequestRender();
       return;
     }
     const g2 = window.ClassNestGraph;
     const graphObj2 = g2 && g2.active();
     whiteboard.boundsHover = graphObj2 ? graphBoundsHit(graphObj2, point) : null;
-    wbRender();
+    wbRequestRender();
     return;
   }
   if (whiteboard.graphMode === "moveOrigin") {
@@ -3791,7 +3921,7 @@ function wbPointerMove(event) {
       const graphObj3 = g3 && g3.getGraph(m.graphId);
       if (graphObj3) g3.setOrigin(m.graphId, m.origin0.x + point.x - m.startX, m.origin0.y + point.y - m.startY);
     }
-    wbRender();
+    wbRequestRender();
     return;
   }
   if (event.pointerType === "touch" && whiteboard.pointers.has(event.pointerId)) {
@@ -3802,7 +3932,7 @@ function wbPointerMove(event) {
       const cy = (values[0].y + values[1].y) / 2;
       whiteboard.view.x = whiteboard.gesture.viewX + cx - whiteboard.gesture.startX;
       whiteboard.view.y = whiteboard.gesture.viewY + cy - whiteboard.gesture.startY;
-      wbRender();
+      wbRequestRender();
       event.preventDefault();
       return;
     }
@@ -3810,13 +3940,13 @@ function wbPointerMove(event) {
   if (whiteboard.panning) {
     whiteboard.view.x = whiteboard.panning.originX + event.clientX - whiteboard.panning.startX;
     whiteboard.view.y = whiteboard.panning.originY + event.clientY - whiteboard.panning.startY;
-    wbRender();
+    wbRequestRender();
     return;
   }
   if (!whiteboard.drawing) {
     if (whiteboard.tool === "eraser") {
       whiteboard.eraserCursor = wbPoint(event);
-      wbRender();
+      wbRequestRender();
     }
     return;
   }
@@ -3831,17 +3961,22 @@ function wbPointerMove(event) {
     const rawDt = point.t - base.t;
     const dt = rawDt > 0 ? rawDt : 1;
     const dist = Math.hypot(point.x - base.x, point.y - base.y) * whiteboard.view.scale;
-    point.w = strokeWidth(whiteboard.width, event.pressure, dist / dt, strokeWidthOptions());
+    const rawSpeed = dist / dt;
+    const speed = whiteboard.lastSpeed == null ? rawSpeed : whiteboard.lastSpeed + (rawSpeed - whiteboard.lastSpeed) * 0.18;
+    point.w = strokeWidth(whiteboard.width, event.pressure, speed, strokeWidthOptions());
+    whiteboard.lastSpeed = speed;
     whiteboard.lastRaw = point;
     whiteboard.drawing.points.push(smoothPenPoint(prev, point, whiteboard.smoothing));
   } else {
     whiteboard.drawing.points.push(point);
   }
-  wbRender();
+  wbRequestRender();
 }
 
 function wbPointerUp(event) {
   whiteboard.lastRaw = null;
+  whiteboard.lastSpeed = null;
+  whiteboard.liveBase = null;
   if (whiteboard.graphMode === "framing") {
     const start = whiteboard.frameStart;
     const cur = whiteboard.frameCurrent || wbPoint(event);
@@ -4475,6 +4610,15 @@ $("updateBtn").addEventListener("click", () => {
   if (desktop) desktop.installUpdate();
 });
 $("graphFormulaOk").addEventListener("click", submitGraphFormula);
+$("wbSettingsClose").addEventListener("click", closeSettingsModal);
+$("wbSettingsBackdrop").addEventListener("click", closeSettingsModal);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (!$("wbSettingsModal").hidden) closeSettingsModal();
+    else if (!$("wbPopover").hidden) closeWbPanel();
+  }
+});
+
 $("graphFormulaCancel").addEventListener("click", closeGraphModal);
 $("graphFormulaInput").addEventListener("keydown", (event) => {
   if (event.key === "Enter") submitGraphFormula();

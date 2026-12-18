@@ -425,3 +425,82 @@ body.wb-hide-usage .usage-note{display:none !important}
 .wb-bg-dot{width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.12);flex:none}
 .wb-bg-choice.on{border-color:var(--wb-accent)!important;background:var(--wb-accent-soft)!important}
 .wb-doc-page .wb-ink-layer{height:100%!important;background:transparent!important;z-index:3}
+
+/* ============ 设置弹窗 ============ */
+.wb-settings-backdrop{position:fixed;inset:0;z-index:180;background:rgba(35,27,24,.42);backdrop-filter:blur(5px)}
+.wb-settings-modal{position:fixed;inset:0;z-index:190;display:flex;align-items:center;justify-content:center;padding:20px}
+.wb-settings-dialog{width:min(920px,calc(100vw - 32px));max-height:min(760px,88vh);display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 30px 90px rgba(40,27,20,.32);overflow:hidden}
+.wb-settings-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line)}
+.wb-settings-head h2{margin:0;font-size:20px;font-weight:900;color:var(--wb-title)}
+.wb-settings-head button{width:34px;height:34px;border:0;border-radius:50%;background:var(--wb-accent-soft);color:var(--wb-icon);font-size:22px;line-height:1;font-weight:900}
+.wb-settings-body{flex:1;min-height:0;display:grid;grid-template-columns:160px minmax(0,1fr)}
+.wb-settings-tabs{display:flex;flex-direction:column;gap:4px;padding:14px 10px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--paper) 88%,var(--wb-accent) 12%)}
+.wb-settings-tabs button{border:0;border-radius:10px;background:transparent;color:var(--wb-text);text-align:left;padding:10px 12px;font-size:13px;font-weight:900}
+.wb-settings-tabs button:hover{background:var(--wb-accent-soft)}
+.wb-settings-tabs button.on{background:var(--wb-accent);color:#fff}
+.wb-settings-content{min-width:0;overflow:auto;padding:18px 22px 22px}
+.wb-settings-content h3{margin:0 0 10px;font-size:14px;font-weight:900;color:var(--wb-title)}
+.wb-settings-content .wb-note{font-size:11px}
+.wb-settings-content .wb-graph-params{display:flex;flex-direction:column;gap:10px}
+.wb-settings-content .wb-config-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;font-weight:800;color:var(--wb-text)}
+.wb-settings-content .wb-config-row>span{flex:none;min-width:90px}
+.wb-settings-content .wb-config-row input[type=range]{flex:1;min-width:0}
+.wb-settings-content .wb-check{margin-top:10px}
+.wb-settings-content .wb-text-input{width:100%;box-sizing:border-box;margin:4px 0;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--wb-text);font-size:13px}
+.wb-settings-content .wb-pop-main{width:100%;text-align:left;margin:4px 0;border:1px solid var(--line);background:var(--paper);color:var(--wb-text);border-radius:9px;padding:9px 11px;font-size:12px;font-weight:800}
+.wb-settings-content .wb-popover-row{display:flex;gap:8px;flex-wrap:wrap}
+.wb-settings-content .wb-popover-row button{flex:1;border:1px solid var(--line);background:var(--paper);color:var(--wb-text);border-radius:9px;padding:9px 11px;font-size:12px;font-weight:800}
+@media(max-width:760px),(max-height:700px){
+ .wb-settings-dialog{max-height:94vh;border-radius:16px}
+ .wb-settings-body{grid-template-columns:120px minmax(0,1fr)}
+ .wb-settings-head{padding:12px 14px}
+ .wb-settings-content{padding:12px 14px 16px}
+ .wb-settings-tabs{padding:8px 6px}
+ .wb-settings-tabs button{padding:8px;font-size:12px}
+}
+
+/* ============ 1280x720 / 小高度屏幕适配 ============ */
+@media (max-width:1400px),(max-height:760px){
+  :root{--wb-bar-h:104px}
+  .wb-bottom{flex-wrap:wrap;align-content:center;row-gap:1px;padding:4px 8px;overflow-x:hidden}
+  .wb-group{gap:0}
+  .wb-sep{display:none}
+  .wb-btn{padding:3px 6px;gap:1px;font-size:10px;border-radius:8px}
+  .wb-ico{width:20px;height:20px}
+  .wb-zoom-slider{width:64px}
+  .wb-hint{display:none}
+  #whiteboardCanvas{inset:0 0 var(--wb-bar-h);height:calc(100% - var(--wb-bar-h))}
+  #wbDocViewer{inset:0 0 var(--wb-bar-h)}
+  .display-screen{padding:10px 14px;gap:8px}
+  .display-header{gap:10px}
+  .display-header .brand img{width:46px;height:46px}
+  .brand h1{font-size:30px}
+  .brand p{font-size:10px;margin-top:2px}
+  .datetime span{font-size:11px}
+  .datetime b{font-size:34px}
+  .connection{font-size:10px}
+  .overview{gap:10px;grid-template-columns:clamp(250px,22vw,360px) minmax(0,1fr)}
+  .panel-head{padding:9px 13px 7px}
+  .panel-ico{width:30px;height:30px;font-size:16px}
+  .panel h2{font-size:17px}
+  .panel-sub{font-size:10px}
+  .homework-list{padding:8px 12px 12px}
+  .subject-row{padding:7px 0}
+  .stats{padding:8px 10px;gap:6px}
+  .stats b{font-size:42px}
+  .stats span{font-size:10px}
+  .remind-panel{height:auto;max-height:46vh}
+  .notification-list{padding:8px 10px 0;max-height:20vh}
+  .remind-list{padding:6px 10px 10px}
+  .display-actions .ghost{padding:5px 8px;font-size:11px}
+  .status-bar{font-size:9px}
+  .wb-doc-topbar{height:38px}
+  .wb-doc-title{font-size:12px}
+  .wb-doc-back,.wb-doc-annotate,.wb-doc-save{padding:5px 8px;font-size:11px}
+  .wb-doc-meta{font-size:10px}
+  .wb-settings-dialog{max-height:92vh}
+  .wb-settings-head{padding:12px 15px}
+  .wb-settings-head h2{font-size:17px}
+  .wb-settings-body{grid-template-columns:120px minmax(0,1fr)}
+  .wb-settings-content{padding:12px 15px 16px}
+}

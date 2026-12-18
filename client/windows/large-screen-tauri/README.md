@@ -1,8 +1,8 @@
-# 班级小窝 Windows 大屏客户端（Tauri）
+# 雪屋 Windows 大屏客户端（Tauri）
 
-这是大屏客户端的 Tauri 2 版本，目标是替代 Electron 版的体积和启动开销。
+这是大屏客户端的 Tauri 2 版本，产品名为「雪屋」，目标是替代 Electron 版的体积和启动开销。
 
-- 安装包约 3.4 MB（Electron 版约 117 MB）
+- 安装包约 6 MB（Electron 版约 117 MB）
 - 使用系统 WebView2，不在安装包内附带 Chromium
 - 启动默认全屏
 - 服务器地址 + 班级令牌登录
@@ -57,7 +57,7 @@ npx tauri build
 产物：
 
 ```text
-src-tauri/target/release/bundle/nsis/班级小窝大屏_2.3.1_x64-setup.exe
+src-tauri/target/release/bundle/nsis/雪屋_3.0.1_x64-setup.exe
 ```
 
 Linux 交叉构建使用 `cargo-xwin`：
@@ -75,7 +75,7 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
 
 ```text
 backend/client-updates/tauri-latest.json
-backend/client-updates/ClassNest-LargeScreen-Tauri-Setup-2.3.1.exe
+backend/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.1.exe
 ```
 
 `tauri-latest.json` 包含版本、下载地址和 SHA-256。客户端从登录服务器检查并下载安装包。
@@ -122,7 +122,7 @@ cp -a --no-preserve=ownership "$srcdir/data/." "$pkgdir/"
 最终产物：
 
 ```text
-dist/linux/ClassNest-LargeScreen_2.3.1_amd64.deb
-dist/linux/ClassNest-LargeScreen-2.3.1-1.x86_64.rpm
-dist/linux/class-nest-large-screen-bin-2.3.1-1-x86_64.pkg.tar.zst
+dist/linux/ClassNest-LargeScreen_3.0.1_amd64.deb
+dist/linux/ClassNest-LargeScreen-3.0.1-1.x86_64.rpm
+dist/linux/class-nest-large-screen-bin-3.0.1-1-x86_64.pkg.tar.zst
 ```
