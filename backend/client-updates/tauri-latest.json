@@ -1,6 +1,6 @@
 {
-  "version": "3.0.6",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.6.exe",
-  "sha256": "b38cb1d23bf1d6b30f2f57d540df7499366d55de279d25e325175275035d4a3d",
-  "notes": "雪屋 3.0.6：修复透明书写、触摸板双指缩放只作用于画布、底栏左右分组与自适应高度、图标与悬浮球阴影、笔迹急转弯圆润化。"
+  "version": "3.0.7",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.7.exe",
+  "sha256": "ec601d843719acdae58ec83b76ec5d1e628a80cba867c4832761332e324b9ac6",
+  "notes": "雪屋 3.0.7：在 WebView 层禁用页面缩放、浏览器快捷键和捏合手势；仍在应用内支持画布/文档双指缩放。"
 }

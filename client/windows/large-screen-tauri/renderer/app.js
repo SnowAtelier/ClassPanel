@@ -4712,6 +4712,16 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// 禁止 WebKit / WebView2 的触控板捏合手势进入页面缩放或浏览器聚焦模式。
+["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
+  window.addEventListener(type, (event) => event.preventDefault(), { passive: false, capture: true });
+});
+// 兜底拦截浏览器页面缩放快捷键（Ctrl/Cmd + +/-/0）。
+window.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  if (["+", "=", "-", "_", "0"].includes(event.key)) event.preventDefault();
+}, { passive: false, capture: true });
+
 /**
  * 触摸板双指缩放（浏览器通常以 Ctrl+Wheel 发送）只缩放当前画布/文档，
  * 阻止 WebView 把整个页面一起缩放。
