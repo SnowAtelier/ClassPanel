@@ -1,6 +1,6 @@
 {
-  "version": "3.0.4",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.4.exe",
-  "sha256": "29b5e27ad7275ffbde1392a0f679efa0900ff572e4560bad37987cb5010ec161",
-  "notes": "雪屋 3.0.4：Linux 主窗口最小尺寸从 1024×640 调低到 800×480；保留纵向圆角长方形橡皮擦和非标准分辨率自适应布局。"
+  "version": "3.0.5",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.5.exe",
+  "sha256": "bbad740196bdffaf255b81538f042029d61cc42501226e98bf17d0b4eb2bbae0",
+  "notes": "雪屋 3.0.5：修复 Linux 下默认全屏窗口被固定为 1920×1080 而超出小屏幕的问题；窗口现在按当前显示器铺满并保留 800×480 最小尺寸。"
 }

@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem},
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use hmac::{Hmac, Mac};
@@ -846,6 +846,30 @@ fn install_update(app: AppHandle, state: State<'_, AppState>) -> bool {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn configure_linux_fullscreen(app: &AppHandle) {
+    // Linux（GTK/WebKitGTK）下 fullscreen:true + resizable:false 会把窗口的
+    // min/max size hints 固定成配置里的 1920x1080，导致小屏幕上全屏窗口超出屏幕。
+    // 运行时放开 resizable 并按当前显示器尺寸铺满，全屏状态仍由 fullscreen 保持。
+    let monitor = app
+        .get_webview_window("main")
+        .and_then(|window| window.current_monitor().ok().flatten())
+        .or_else(|| app.get_webview_window("overlay").and_then(|window| window.current_monitor().ok().flatten()));
+    for label in ["main", "overlay"] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.set_resizable(true);
+            // 清掉配置 resizable:false 写入的固定 max-size hints，否则小屏仍会超出。
+            let _ = window.set_min_size(Some(LogicalSize::new(800.0, 480.0)));
+            let _ = window.set_max_size::<PhysicalSize<u32>>(None);
+            if let Some(monitor) = &monitor {
+                let _ = window.set_position(*monitor.position());
+                let _ = window.set_size(*monitor.size());
+            }
+            let _ = window.set_fullscreen(true);
+        }
+    }
+}
+
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItemBuilder::with_id("show", "打开全屏总览").build(app)?;
     let hide = MenuItemBuilder::with_id("hide", "最小化到托盘").build(app)?;
@@ -913,6 +937,8 @@ pub fn run() {
                 }
             }
             start_local_timetable_api(timetable_for_api.clone());
+            #[cfg(target_os = "linux")]
+            configure_linux_fullscreen(&app_handle);
             create_tray(&app_handle)?;
             Ok(())
         })
