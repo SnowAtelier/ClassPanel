@@ -1,6 +1,6 @@
 [package]
 name = "class-nest-large-screen"
-version = "3.0.7"
+version = "3.0.8"
 description = "雪屋 Windows 大屏版 Tauri 客户端"
 authors = ["BlueberryXIA"]
 license = "AGPL-3.0-only"
@@ -31,3 +31,6 @@ rfd = "0.15"
 base64 = "0.22"
 xcap = "0.9"
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_40"] }

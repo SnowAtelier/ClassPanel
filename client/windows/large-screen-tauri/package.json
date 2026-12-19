@@ -1,6 +1,6 @@
 {
   "name": "class-nest-large-screen-tauri",
-  "version": "3.0.7",
+  "version": "3.0.8",
   "private": true,
   "description": "雪屋 Windows 大屏版 Tauri 客户端",
   "scripts": {

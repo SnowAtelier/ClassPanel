@@ -863,6 +863,20 @@ fn install_update(app: AppHandle, state: State<'_, AppState>) -> bool {
 }
 
 #[cfg(target_os = "linux")]
+fn lock_linux_page_zoom(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|platform| {
+        use webkit2gtk::WebViewExt;
+        let webview = platform.inner();
+        webview.set_zoom_level(1.0);
+        webview.connect_zoom_level_notify(|webview| {
+            if (webview.zoom_level() - 1.0).abs() > 0.001 {
+                webview.set_zoom_level(1.0);
+            }
+        });
+    });
+}
+
+#[cfg(target_os = "linux")]
 fn configure_linux_fullscreen(app: &AppHandle) {
     // Linux（GTK/WebKitGTK）下 fullscreen:true + resizable:false 会把窗口的
     // min/max size hints 固定成配置里的 1920x1080，导致小屏幕上全屏窗口超出屏幕。
@@ -962,7 +976,14 @@ pub fn run() {
             }
             start_local_timetable_api(timetable_for_api.clone());
             #[cfg(target_os = "linux")]
-            configure_linux_fullscreen(&app_handle);
+            {
+                configure_linux_fullscreen(&app_handle);
+                for label in ["main", "floating", "overlay"] {
+                    if let Some(window) = app.get_webview_window(label) {
+                        lock_linux_page_zoom(&window);
+                    }
+                }
+            }
             create_tray(&app_handle)?;
             Ok(())
         })

@@ -1,6 +1,6 @@
 {
-  "version": "3.0.7",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.7.exe",
-  "sha256": "ec601d843719acdae58ec83b76ec5d1e628a80cba867c4832761332e324b9ac6",
-  "notes": "雪屋 3.0.7：在 WebView 层禁用页面缩放、浏览器快捷键和捏合手势；仍在应用内支持画布/文档双指缩放。"
+  "version": "3.0.8",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.8.exe",
+  "sha256": "0ec7f38301eeb4a07e1b5c5a4488c905f3dc935208b9d78221147b6fe843efec",
+  "notes": "雪屋 3.0.8：Linux WebKitGTK 原生锁定页面缩放为 1.0，彻底禁止触摸板捏合导致整页放大；仍保留画布/文档内缩放。"
 }

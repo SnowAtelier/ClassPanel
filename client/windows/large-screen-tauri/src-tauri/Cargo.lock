@@ -640,7 +640,7 @@ dependencies = [
 
 [[package]]
 name = "class-nest-large-screen"
-version = "3.0.7"
+version = "3.0.8"
 dependencies = [
  "base64 0.22.1",
  "hmac",
@@ -658,6 +658,7 @@ dependencies = [
  "tiny_http",
  "tokio",
  "url",
+ "webkit2gtk",
  "xcap",
 ]
 
