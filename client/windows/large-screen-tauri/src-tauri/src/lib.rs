@@ -456,6 +456,11 @@ fn save_math_config(app: AppHandle, state: State<'_, AppState>, app_key: String,
 }
 
 #[tauri::command]
+fn reset_webview_zoom(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.set_zoom(1.0).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn clear_config(app: AppHandle, state: State<'_, AppState>) -> Value {
     if let Some(path) = config_path(&app) {
         let _ = fs::remove_file(path);
@@ -1006,6 +1011,7 @@ pub fn run() {
             save_config,
             save_math_config,
             clear_config,
+            reset_webview_zoom,
             api_request,
             recognize_math,
             publish_timetable,

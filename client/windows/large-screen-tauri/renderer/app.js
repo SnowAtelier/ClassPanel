@@ -1186,7 +1186,7 @@ function wbPoint(event) {
   return {
     x: (event.clientX - rect.left - whiteboard.view.x) / whiteboard.view.scale,
     y: (event.clientY - rect.top - whiteboard.view.y) / whiteboard.view.scale,
-    t: performance.now()
+    t: (event && typeof event.timeStamp === "number" && event.timeStamp > 0) ? event.timeStamp : performance.now()
   };
 }
 
@@ -1211,11 +1211,11 @@ function strokeWidth(base, pressure, speed, opts) {
   let w = base;
   if (opts && opts.pressureEnabled) {
     const p = (typeof pressure === "number" && isFinite(pressure)) ? Math.min(1, Math.max(0, pressure)) : 0.5;
-    w *= Math.max(0.55, Math.min(1.5, 1 + opts.pressureCoeff * (1.3 * p - 0.65)));
+    w *= Math.max(0.75, Math.min(1.35, 1 + opts.pressureCoeff * (1.3 * p - 0.65)));
   }
   if (opts && opts.speedEnabled && typeof speed === "number" && isFinite(speed) && speed > 0) {
     // 限制速度笔宽的范围，避免快速移动时笔宽突然变细/变粗。
-    w *= Math.max(0.62, Math.min(1, 1 / (1 + opts.speedCoeff * speed)));
+    w *= Math.max(0.72, Math.min(1, 1 / (1 + opts.speedCoeff * speed)));
   }
   return Math.max(0.5, w);
 }
@@ -1227,14 +1227,29 @@ function smoothPenPoint(prev, raw, amount) {
   const point = {
     x: prev.x + (raw.x - prev.x) * k,
     y: prev.y + (raw.y - prev.y) * k,
-    w: typeof raw.w === "number" && typeof prev.w === "number" ? prev.w + (raw.w - prev.w) * 0.28 : raw.w,
+    w: typeof raw.w === "number" && typeof prev.w === "number" ? prev.w + (raw.w - prev.w) * 0.18 : raw.w,
     t: raw.t
   };
   return point;
 }
 
+function wbSmoothEnvelopePoints(points, fallbackWidth) {
+  if (!points || points.length < 3) return points;
+  const out = [points[0]];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p = points[i];
+    const q = points[i + 1];
+    const pw = typeof p.w === "number" ? p.w : fallbackWidth;
+    const qw = typeof q.w === "number" ? q.w : fallbackWidth;
+    out.push({ x: p.x * 0.75 + q.x * 0.25, y: p.y * 0.75 + q.y * 0.25, w: pw * 0.75 + qw * 0.25, t: p.t });
+    out.push({ x: p.x * 0.25 + q.x * 0.75, y: p.y * 0.25 + q.y * 0.75, w: pw * 0.25 + qw * 0.75, t: q.t });
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
 function wbDrawVariableStroke(ctx, op) {
-  const points = op.points;
+  const points = wbSmoothEnvelopePoints(op.points, op.width);
   if (!points || !points.length) return;
   if (points.length === 1) {
     const w = points[0].w || op.width;
@@ -4046,17 +4061,25 @@ function wbPointerMove(event) {
     whiteboard.drawing.x2 = point.x;
     whiteboard.drawing.y2 = point.y;
   } else if (whiteboard.drawing.type === "pen") {
-    const prev = whiteboard.drawing.points[whiteboard.drawing.points.length - 1];
-    const base = whiteboard.lastRaw || prev;
-    const rawDt = point.t - base.t;
-    const dt = rawDt > 0 ? rawDt : 1;
-    const dist = Math.hypot(point.x - base.x, point.y - base.y) * whiteboard.view.scale;
-    const rawSpeed = dist / dt;
-    const speed = whiteboard.lastSpeed == null ? rawSpeed : whiteboard.lastSpeed + (rawSpeed - whiteboard.lastSpeed) * 0.18;
-    point.w = strokeWidth(whiteboard.width, event.pressure, speed, strokeWidthOptions());
-    whiteboard.lastSpeed = speed;
-    whiteboard.lastRaw = point;
-    whiteboard.drawing.points.push(smoothPenPoint(prev, point, whiteboard.smoothing));
+    const events = (typeof event.getCoalescedEvents === "function" && event.getCoalescedEvents().length)
+      ? event.getCoalescedEvents()
+      : [event];
+    events.forEach((ev) => {
+      const p = ev === event ? point : wbPoint(ev);
+      const prev = whiteboard.drawing.points[whiteboard.drawing.points.length - 1];
+      const base = whiteboard.lastRaw || prev;
+      const rawDt = p.t - base.t;
+      const dt = rawDt > 0 ? rawDt : 1;
+      const dist = Math.hypot(p.x - base.x, p.y - base.y) * whiteboard.view.scale;
+      const rawSpeed = dist / dt;
+      const speed = whiteboard.lastSpeed == null ? rawSpeed : whiteboard.lastSpeed + (rawSpeed - whiteboard.lastSpeed) * 0.12;
+      p.w = strokeWidth(whiteboard.width, ev.pressure, speed, strokeWidthOptions());
+      whiteboard.lastSpeed = speed;
+      whiteboard.lastRaw = p;
+      // 快速书写时减少防抖跟随延迟，慢速时保留防抖抑制抖动。
+      const smoothing = whiteboard.smoothing * (speed > 1.5 ? 0.55 : 1);
+      whiteboard.drawing.points.push(smoothPenPoint(prev, p, smoothing));
+    });
   } else {
     whiteboard.drawing.points.push(point);
   }
@@ -4714,13 +4737,20 @@ document.addEventListener("keydown", (event) => {
 
 // 禁止 WebKit / WebView2 的触控板捏合手势进入页面缩放或浏览器聚焦模式。
 ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
-  window.addEventListener(type, (event) => event.preventDefault(), { passive: false, capture: true });
+  window.addEventListener(type, (event) => { event.preventDefault(); resetPageZoom(); }, { passive: false, capture: true });
 });
 // 兜底拦截浏览器页面缩放快捷键（Ctrl/Cmd + +/-/0）。
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey)) return;
-  if (["+", "=", "-", "_", "0"].includes(event.key)) event.preventDefault();
+  if (["+", "=", "-", "_", "0"].includes(event.key)) { event.preventDefault(); resetPageZoom(); }
 }, { passive: false, capture: true });
+
+window.addEventListener("resize", resetPageZoom);
+window.addEventListener("focus", resetPageZoom);
+
+function resetPageZoom() {
+  if (desktop && typeof desktop.resetPageZoom === "function") desktop.resetPageZoom().catch(() => {});
+}
 
 /**
  * 触摸板双指缩放（浏览器通常以 Ctrl+Wheel 发送）只缩放当前画布/文档，
@@ -4729,6 +4759,7 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("wheel", (event) => {
   if (!event.ctrlKey && !event.metaKey) return;
   event.preventDefault();
+  resetPageZoom();
   if (event.target === whiteboard.canvas) return; // 白板 canvas 自己的 wheel 处理会缩放画布
   const factor = event.deltaY < 0 ? 1.1 : 0.9;
   if (documentView.activeId) {

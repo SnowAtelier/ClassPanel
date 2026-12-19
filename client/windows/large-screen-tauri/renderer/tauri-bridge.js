@@ -11,6 +11,7 @@
     getConfig: () => invoke("get_config"),
     saveConfig: (payload) => invoke("save_config", { server: payload && payload.server, token: payload && payload.token }),
     clearConfig: () => invoke("clear_config"),
+    resetPageZoom: () => invoke("reset_webview_zoom"),
     apiRequest: (payload) => invoke("api_request", { payload }),
     recognizeMath: (strokes, width, height) => invoke("recognize_math", { strokes, width, height }).catch((error) => ({ ok: false, error: String(error) })),
     saveMathConfig: (appKey, hmacKey) => invoke("save_math_config", { appKey, hmacKey }),

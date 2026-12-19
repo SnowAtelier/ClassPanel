@@ -1,6 +1,6 @@
 {
-  "version": "3.0.8",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.8.exe",
-  "sha256": "0ec7f38301eeb4a07e1b5c5a4488c905f3dc935208b9d78221147b6fe843efec",
-  "notes": "雪屋 3.0.8：Linux WebKitGTK 原生锁定页面缩放为 1.0，彻底禁止触摸板捏合导致整页放大；仍保留画布/文档内缩放。"
+  "version": "3.0.9",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.9.exe",
+  "sha256": "e464c0b8836a806623404776facb4c9ba3c10b69a30c3f258269b80114b24a0d",
+  "notes": "雪屋 3.0.9：增加原生页面缩放复位兜底；笔迹合并触摸板/高回报率事件、快速书写自适应防抖、笔宽与速度曲线更平滑、转角做圆润处理。"
 }
