@@ -1271,6 +1271,26 @@ function wbDrawVariableStroke(ctx, op) {
   ctx.arc(points[0].x, points[0].y, firstW / 2, 0, Math.PI * 2);
   ctx.arc(points[points.length - 1].x, points[points.length - 1].y, lastW / 2, 0, Math.PI * 2);
   ctx.fill();
+  // 笔画急转弯处补圆形笔触，避免可变笔宽轮廓形成尖锐折角。
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const v1x = b.x - a.x;
+    const v1y = b.y - a.y;
+    const v2x = c.x - b.x;
+    const v2y = c.y - b.y;
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+    if (l1 < 0.0001 || l2 < 0.0001) continue;
+    const cos = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)));
+    if (cos < 0.985) {
+      const w = Math.max(0.5, b.w || op.width) / 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, w, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
 
 /* 橡皮擦：纵向圆角长方形，宽:高 = 0.62 : 1 */
@@ -1348,7 +1368,14 @@ function wbDrawStroke(ctx, op) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  const hasVarWidth = op.type === "pen" && op.points.some((p) => typeof p.w === "number");
+  let minWidth = Infinity;
+  let maxWidth = -Infinity;
+  op.points.forEach((p) => {
+    const w = typeof p.w === "number" ? p.w : op.width;
+    if (w < minWidth) minWidth = w;
+    if (w > maxWidth) maxWidth = w;
+  });
+  const hasVarWidth = op.type === "pen" && Number.isFinite(minWidth) && maxWidth - minWidth > 0.2;
 
   if (!hasVarWidth) {
     ctx.lineWidth = op.width;
@@ -1356,6 +1383,17 @@ function wbDrawStroke(ctx, op) {
     if (op.points.length === 1) {
       ctx.arc(op.points[0].x, op.points[0].y, op.width / 2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (op.type === "pen") {
+      // 等宽笔迹用二次曲线穿过相邻点中点，转角自然圆润。
+      ctx.moveTo(op.points[0].x, op.points[0].y);
+      for (let i = 1; i < op.points.length - 1; i += 1) {
+        const p = op.points[i];
+        const next = op.points[i + 1];
+        ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+      }
+      const last = op.points[op.points.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
     } else {
       ctx.moveTo(op.points[0].x, op.points[0].y);
       for (let i = 1; i < op.points.length; i += 1) ctx.lineTo(op.points[i].x, op.points[i].y);
@@ -4173,7 +4211,7 @@ function renderWbDock() {
   const tool = (panel, iconName, label) =>
     '<button class="wb-btn wb-tool" data-wb-panel="' + panel + '" type="button"><span class="wb-ico">' + ic(iconName) + '</span><span class="wb-lbl">' + label + '</span></button>';
   dock.innerHTML =
-    '<div class="wb-group">' +
+    '<div class="wb-group wb-group-left">' +
       '<button id="wbSettings" class="wb-btn" data-wb-panel="settings" type="button"><span class="wb-ico">' + ic('settings') + '</span><span class="wb-lbl">设置</span></button>' +
       btn('wbMinimize', 'minimize', '最小化') +
       btn('wbClose', 'mode_off_on', '关闭') +
@@ -4197,6 +4235,9 @@ function renderWbDock() {
     '<div class="wb-group">' +
       '<button id="wbZoom" class="wb-btn" type="button"><span class="wb-ico">' + ic('exposure') + '</span><span class="wb-lbl">缩放</span></button>' +
       '<input id="wbZoomSlider" class="wb-zoom-slider" type="range" min="35" max="400" step="1" value="100" aria-label="缩放">' +
+    '</div>' +
+    '<span class="wb-sep"></span>' +
+    '<div class="wb-group wb-group-right">' +
       btn('wbSaveAs', 'save_as', '另存为') +
       btn('wbOpenFile', 'open_in_new', '打开') +
       btn('wbPrev', 'arrow_back', '上一页') +
@@ -4439,7 +4480,7 @@ function injectOverlayWheel() {
   const style = document.createElement("style");
   style.textContent = [
     "#overlayWheelIcon{position:fixed;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;border:0;background:var(--wb-bar-bg);color:var(--wb-home-bg);box-shadow:0 10px 28px var(--wb-home-shadow);cursor:pointer;z-index:9999;display:flex;align-items:center;justify-content:center;transition:transform .15s ease}",
-    "#overlayWheelIcon svg{width:26px;height:26px}",
+    "#overlayWheelIcon svg{width:28px;height:28px}",
     "#overlayWheelIcon:hover{transform:scale(1.06)}",
     "#overlayWheelIcon.pinned{box-shadow:0 0 0 3px var(--wb-accent-ring),0 10px 28px rgba(0,0,0,.28)}",
     "#overlayWheelRing{position:fixed;right:16px;bottom:16px;width:68px;height:68px;z-index:10000;pointer-events:none;opacity:0;transition:opacity .12s ease}",
@@ -4448,7 +4489,7 @@ function injectOverlayWheel() {
     "#overlayWheel{position:fixed;right:20px;bottom:92px;width:150px;z-index:9999;display:flex;flex-direction:column;gap:8px}",
     "#overlayWheel[hidden]{display:none}",
     "#overlayWheel button{width:100%;padding:11px 8px;border:0;border-radius:12px;background:var(--wb-bar-bg);color:var(--wb-icon);font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.18);transition:background .15s ease;display:flex;align-items:center;justify-content:center;gap:8px}",
-    "#overlayWheel button svg{width:18px;height:18px;flex:none}",
+    "#overlayWheel button svg{width:20px;height:20px;flex:none}",
     "#overlayWheel button:hover{background:var(--wb-accent-soft)}",
     "body.wb-no-labels #overlayWheel button span{display:none}",
     "body.wb-no-labels #overlayWheel{width:56px;align-items:center}",
@@ -4670,6 +4711,25 @@ document.addEventListener("keydown", (event) => {
     else if (!$("wbPopover").hidden) closeWbPanel();
   }
 });
+
+/**
+ * 触摸板双指缩放（浏览器通常以 Ctrl+Wheel 发送）只缩放当前画布/文档，
+ * 阻止 WebView 把整个页面一起缩放。
+ */
+window.addEventListener("wheel", (event) => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  if (event.target === whiteboard.canvas) return; // 白板 canvas 自己的 wheel 处理会缩放画布
+  const factor = event.deltaY < 0 ? 1.1 : 0.9;
+  if (documentView.activeId) {
+    setDocumentZoom(documentView.zoom * factor);
+    return;
+  }
+  if ($("whiteboard") && !$("whiteboard").hidden && whiteboard.canvas) {
+    const rect = whiteboard.canvas.getBoundingClientRect();
+    wbZoomTo(whiteboard.view.scale * factor, event.clientX - rect.left, event.clientY - rect.top);
+  }
+}, { passive: false, capture: true });
 
 $("graphFormulaCancel").addEventListener("click", closeGraphModal);
 $("graphFormulaInput").addEventListener("keydown", (event) => {

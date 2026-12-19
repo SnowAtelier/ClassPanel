@@ -701,14 +701,30 @@ fn collapse_floating(app: AppHandle) {
 
 #[tauri::command]
 fn open_overlay(app: AppHandle) {
+    // 透明窗口使用覆盖当前显示器的无边框普通窗口，而不是系统 fullscreen：
+    // Windows 下透明 WebView 在 fullscreen 状态可能变成不透明/黑底，导致无法透明书写。
+    let monitor = app
+        .get_webview_window("main")
+        .and_then(|window| window.current_monitor().ok().flatten())
+        .or_else(|| app.get_webview_window("overlay").and_then(|window| window.current_monitor().ok().flatten()));
     hide_floating_window(&app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
     }
     if let Some(window) = app.get_webview_window("overlay") {
-        let _ = window.set_fullscreen(true);
+        let _ = window.set_fullscreen(false);
+        let _ = window.unmaximize();
+        let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+        if let Some(monitor) = &monitor {
+            let _ = window.set_position(*monitor.position());
+            let _ = window.set_size(*monitor.size());
+        }
         let _ = window.set_always_on_top(true);
         let _ = window.show();
+        if let Some(monitor) = &monitor {
+            let _ = window.set_position(*monitor.position());
+            let _ = window.set_size(*monitor.size());
+        }
         let _ = window.set_focus();
     }
     let _ = app.emit("open-overlay", ());
@@ -855,17 +871,25 @@ fn configure_linux_fullscreen(app: &AppHandle) {
         .get_webview_window("main")
         .and_then(|window| window.current_monitor().ok().flatten())
         .or_else(|| app.get_webview_window("overlay").and_then(|window| window.current_monitor().ok().flatten()));
-    for label in ["main", "overlay"] {
-        if let Some(window) = app.get_webview_window(label) {
-            let _ = window.set_resizable(true);
-            // 清掉配置 resizable:false 写入的固定 max-size hints，否则小屏仍会超出。
-            let _ = window.set_min_size(Some(LogicalSize::new(800.0, 480.0)));
-            let _ = window.set_max_size::<PhysicalSize<u32>>(None);
-            if let Some(monitor) = &monitor {
-                let _ = window.set_position(*monitor.position());
-                let _ = window.set_size(*monitor.size());
-            }
-            let _ = window.set_fullscreen(true);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_resizable(true);
+        // 清掉配置 resizable:false 写入的固定 max-size hints，否则小屏仍会超出。
+        let _ = window.set_min_size(Some(LogicalSize::new(800.0, 480.0)));
+        let _ = window.set_max_size::<PhysicalSize<u32>>(None);
+        if let Some(monitor) = &monitor {
+            let _ = window.set_position(*monitor.position());
+            let _ = window.set_size(*monitor.size());
+        }
+        let _ = window.set_fullscreen(true);
+    }
+    if let Some(overlay) = app.get_webview_window("overlay") {
+        let _ = overlay.set_resizable(true);
+        let _ = overlay.set_fullscreen(false);
+        let _ = overlay.unmaximize();
+        let _ = overlay.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
+        if let Some(monitor) = &monitor {
+            let _ = overlay.set_position(*monitor.position());
+            let _ = overlay.set_size(*monitor.size());
         }
     }
 }

@@ -1,6 +1,6 @@
 {
-  "version": "3.0.5",
-  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.5.exe",
-  "sha256": "bbad740196bdffaf255b81538f042029d61cc42501226e98bf17d0b4eb2bbae0",
-  "notes": "雪屋 3.0.5：修复 Linux 下默认全屏窗口被固定为 1920×1080 而超出小屏幕的问题；窗口现在按当前显示器铺满并保留 800×480 最小尺寸。"
+  "version": "3.0.6",
+  "url": "/client-updates/ClassNest-LargeScreen-Tauri-Setup-3.0.6.exe",
+  "sha256": "b38cb1d23bf1d6b30f2f57d540df7499366d55de279d25e325175275035d4a3d",
+  "notes": "雪屋 3.0.6：修复透明书写、触摸板双指缩放只作用于画布、底栏左右分组与自适应高度、图标与悬浮球阴影、笔迹急转弯圆润化。"
 }

@@ -227,16 +227,18 @@ button{cursor:pointer}
 .display-header .school-tag{margin-left:10px;font-size:.42em;color:var(--muted);font-weight:700;letter-spacing:.2px;vertical-align:middle;white-space:nowrap}
 
 /* ============ 无限白板 ============ */
-:root{--wb-bar-h:clamp(68px,5.2vw,108px)}
+:root{--wb-bar-h:clamp(60px,4.1vw,92px)}
 .whiteboard-screen{position:relative;width:100%;height:100%;overflow:hidden;background:#fbfaf5}
 #whiteboardCanvas{position:absolute;inset:0 0 var(--wb-bar-h);width:100%;height:calc(100% - var(--wb-bar-h));touch-action:none;cursor:crosshair;background-color:#fbfaf5;background-image:radial-gradient(#ddd6c8 1.1px,transparent 1.1px);background-size:28px 28px}
 .wb-hint{position:absolute;left:clamp(18px,1.4vw,36px);top:clamp(16px,1.2vw,30px);display:flex;align-items:baseline;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,253,248,.78);border:1px solid rgba(235,221,208,.8);color:#7d6b62;font-size:clamp(11px,.65vw,16px);font-weight:700;pointer-events:none;backdrop-filter:blur(8px)}
 .wb-hint b{color:#4a3d38;font-size:1.1em}
 .wb-hint span{color:#a28f84}
-.wb-bottom{position:absolute;left:0;right:0;bottom:0;z-index:40;min-height:var(--wb-bar-h);display:flex;align-items:center;justify-content:center;gap:clamp(4px,.4vw,10px);padding:clamp(8px,.7vw,16px) clamp(12px,.9vw,24px);background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -10px 34px rgba(125,83,58,.08);backdrop-filter:blur(14px);overflow-x:auto;overflow-y:visible}
+.wb-bottom{position:absolute;left:0;right:0;bottom:0;z-index:40;min-height:var(--wb-bar-h);display:flex;align-items:center;justify-content:center;gap:clamp(4px,.4vw,10px);padding:clamp(4px,.35vw,9px) clamp(12px,.9vw,24px);background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -10px 34px rgba(125,83,58,.08);backdrop-filter:blur(14px);overflow-x:auto;overflow-y:visible}
 .wb-group{display:flex;align-items:center;gap:clamp(3px,.3vw,7px);flex:none}
-.wb-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;background:transparent;color:var(--wb-icon);border-radius:12px;padding:clamp(6px,.5vw,11px) clamp(9px,.7vw,16px);font-size:clamp(11px,.6vw,15px);font-weight:800;white-space:nowrap;transition:.15s;line-height:1.05}
-.wb-ico{width:clamp(22px,1.5vw,32px);height:clamp(22px,1.5vw,32px);display:grid;place-items:center;flex:none}
+.wb-group-left{margin-right:auto}
+.wb-group-right{margin-left:auto}
+.wb-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;background:transparent;color:var(--wb-icon);border-radius:12px;padding:clamp(4px,.35vw,8px) clamp(9px,.7vw,16px);font-size:clamp(11px,.6vw,15px);font-weight:800;white-space:nowrap;transition:.15s;line-height:1.05}
+.wb-ico{width:clamp(24px,1.65vw,34px);height:clamp(24px,1.65vw,34px);display:grid;place-items:center;flex:none}
 .wb-ico svg{width:100%;height:100%;display:block}
 .wb-btn:hover{background:rgba(0,0,0,.06)}
 .wb-btn.on{background:var(--wb-icon);color:var(--wb-icon-inv);border-color:var(--wb-icon)}
@@ -461,12 +463,12 @@ body.wb-hide-usage .usage-note{display:none !important}
 
 /* ============ 1280x720 / 小高度屏幕适配 ============ */
 @media (max-width:1400px),(max-height:760px){
-  :root{--wb-bar-h:104px}
+  :root{--wb-bar-h:64px}
   .wb-bottom{flex-wrap:wrap;align-content:center;justify-content:center;row-gap:1px;padding:4px 8px;overflow-x:hidden}
   .wb-group{gap:0}
   .wb-sep{display:none}
   .wb-btn{padding:3px 6px;gap:1px;font-size:10px;border-radius:8px}
-  .wb-ico{width:20px;height:20px}
+  .wb-ico{width:22px;height:22px}
   .wb-zoom-slider{width:64px}
   .wb-hint{display:none}
   #whiteboardCanvas{inset:0 0 var(--wb-bar-h);height:calc(100% - var(--wb-bar-h))}
@@ -533,4 +535,13 @@ body.wb-hide-usage .usage-note{display:none !important}
 @media (max-height:600px){
   .whiteboard-login{padding-bottom:calc(var(--wb-bar-h) + 8px)}
   .whiteboard-login .login-card{max-height:calc(100vh - var(--wb-bar-h) - 16px)}
+}
+
+/* 透明书写窗口首帧就保持透明，避免加载瞬间出现不透明底色 */
+html.overlay-preload,html.overlay-preload body,html.overlay-preload .whiteboard-screen,html.overlay-preload #whiteboardCanvas{background:transparent!important;background-image:none!important}
+
+
+/* 超窄窗口下按钮可能换两行，底栏相应增高 */
+@media (max-width:760px){
+  :root{--wb-bar-h:96px}
 }
